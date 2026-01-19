@@ -1,0 +1,85 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>即時通知測試</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.0/signalr.min.js"></script>
+    <style>
+        #notification-list {
+            border: 1px solid #ccc;
+            padding: 10px;
+            height: 200px;
+            overflow-y: scroll;
+        }
+
+        .unread-badge {
+            background: red;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+        }
+    </style>
+</head>
+<body>
+    <h1>蝦皮風通知中心 <span id="count" class="unread-badge">0</span></h1>
+    <div id="notification-list">
+        <p>等待通知中...</p>
+    </div>
+
+    <script>
+        // 建立連線 (移除 accessTokenFactory 設定，還原為基礎連線)
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/notificationHub") // 僅保留 Hub 路徑
+            .withAutomaticReconnect()
+            .build();
+
+        // 監聽後端傳來的 "ReceiveNotification" 事件
+        connection.on("ReceiveNotification", (data) => {
+            // 這裡的 data.title 和 data.content 就會對應到後端傳來的內容
+            console.log("收到通知:", data);
+
+            // 1. 取得清單容器
+            const list = document.getElementById("notification-list");
+            const statusText = document.getElementById("status-text");
+
+            // 如果是第一筆通知，先把「等待中」的文字移除
+            if (statusText) statusText.remove();
+
+            // 2. 建立新的通知 HTML 結構
+            const newEntry = document.createElement("div");
+            newEntry.style.borderBottom = "1px solid #eee";
+            newEntry.style.marginBottom = "10px";
+            newEntry.style.paddingBottom = "5px";
+
+            // 填入後端傳來的真實資料
+            newEntry.innerHTML = `
+                <strong style="color: #ee4d2d;">${data.title}</strong> 
+                <small style="color: #999; float: right;">${data.time}</small>
+                <p style="margin: 5px 0;">${data.content}</p>
+            `;
+
+            // 3. 將新通知插入到清單的最上方 (最先收到的在上面)
+            list.insertBefore(newEntry, list.firstChild);
+
+            // 4. 更新未讀計數器
+            unreadCount++;
+            document.getElementById("count").innerText = unreadCount;
+        });      
+
+        // 啟動連線
+        connection.start()
+            .then(() => {
+                console.log("SignalR 已成功連線！");
+                document.getElementById("notification-list").innerHTML = "<p style='color:green'>連線成功，等待廣播訊息...</p>";
+            })
+            .catch(err => {
+                console.error("連線失敗原因: ", err.toString());
+                document.getElementById("notification-list").innerHTML = `<p style='color:red'>連線失敗: ${err.message}</p>`;
+            });
+
+        // 監控斷線重連
+        connection.onreconnecting(error => console.warn("連線中斷，嘗試重連中...", error));
+        connection.onreconnected(connectionId => console.log("連線已恢復。"));
+    </script>
+</body>
+</html>

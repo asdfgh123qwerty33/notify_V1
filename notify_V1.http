@@ -1,0 +1,6 @@
+@notify_V1_HostAddress = http://localhost:5123
+
+GET {{notify_V1_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
