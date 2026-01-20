@@ -15,9 +15,9 @@ builder.Services.AddDbContext<NotifyContext>(x => x.UseSqlServer(connectionStrin
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// µù¥U SignalR ªA°È
+// ï¿½ï¿½ï¿½U SignalR ï¿½Aï¿½ï¿½
 builder.Services.AddSignalR();
-// 2. µù¥U±zªº­I´ººÊÅ¥ªA°È (¦WºÙ½Ð¹ï·Ó±z«Ø¥ßªºÃþ§O¦W)
+// 2. ï¿½ï¿½ï¿½Uï¿½zï¿½ï¿½ï¿½Iï¿½ï¿½ï¿½ï¿½Å¥ï¿½Aï¿½ï¿½ (ï¿½Wï¿½Ù½Ð¹ï¿½Ó±zï¿½Ø¥ßªï¿½ï¿½ï¿½ï¿½Oï¿½W)
 builder.Services.AddHostedService<NotificationWorker>();
 
 var app = builder.Build();
@@ -32,9 +32,9 @@ if (app.Environment.IsDevelopment())
 app.UseAuthorization();
 
 app.UseDefaultFiles();
-// ±Ò¥Î wwwroot ªA°È
+// ï¿½Ò¥ï¿½ wwwroot ï¿½Aï¿½ï¿½
 app.UseStaticFiles();
-// ³]©w³s½u¸ô®|
+// ï¿½]ï¿½wï¿½sï¿½uï¿½ï¿½ï¿½|
 app.MapControllers();
 app.MapHub<NotificationHub>("/NotificationHub");
 app.Run();

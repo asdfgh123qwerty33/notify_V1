@@ -3,10 +3,10 @@
 // 使用 Microsoft.Data.SqlClient 以支援 .NET Core/8 的 SQL 客戶端功能
 using Microsoft.Data.SqlClient; 
 using notify_V1.Hubs;
-using System.Collections.Generic;
 
-// 負責監控資料庫異動，並透過 SignalR 即時推播通知給前端
+// 監控資料庫異動，並透過 SignalR 即時推播通知給前端
 // 繼承 BackgroundService 使其在應用程式啟動時自動於後台執行
+
 public class NotificationWorker : BackgroundService
 {
     private readonly string _connectionString = string.Empty;
@@ -23,24 +23,53 @@ public class NotificationWorker : BackgroundService
             _connectionString = conn;
         }
     }
-    // 背景服務的核心執行邏輯
 
+    // 從資料庫取得最新的一筆通知內容
+    private async Task<dynamic?> GetLatestNotificationAsync()
+    {
+        using (SqlConnection conn = new SqlConnection(_connectionString))
+        {
+            // 打開資料庫連線
+            await conn.OpenAsync();
+            // 根據 SentAt (發送時間) 降冪排序，取得最新的一筆資料
+            string sql = "SELECT TOP 1 Title, Content FROM dbo.Notifications ORDER BY SentAt DESC";
+            await using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                // 將 SQL 指令發送給資料庫執行，並取得一個 SqlDataReader 物件
+                await using (var reader = await cmd.ExecuteReaderAsync())
+                {
+                    // 移動到下一筆資料並讀取 → 確認是否真的有抓到最新那筆通知
+                    if (await reader.ReadAsync())
+                    {
+                        return new
+                        {
+                            Title = reader["Title"].ToString(),
+                            Content = reader["Content"].ToString()
+                        };
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // 背景服務的核心執行邏輯
+    // 監聽邏輯寫在下面
+    // stoppingToken 在網頁關閉時通知服務停止
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // 如果連線字串為空，直接結束，防止崩潰
         if (string.IsNullOrEmpty(_connectionString)) return;
 
         // 啟動 SQL 依賴監聽(需要資料庫開啟 Service Broker 功能)
-        // USE master;
-        // GO
-        // ALTER DATABASE [資料庫名稱] SET ENABLE_BROKER WITH ROLLBACK IMMEDIATE;
-        // GO
+        // USE master; GO
+        // ALTER DATABASE [資料庫名稱] SET ENABLE_BROKER WITH ROLLBACK IMMEDIATE; GO
         SqlDependency.Start(_connectionString);
 
         // 啟動時只註冊「一次」
         await RegisterDependency();
 
-        // 保持此背景服務持續運行，直到應用程式停止 (stoppingToken 被觸發)
+        // 保持此背景服務持續運行，直到網頁停止 (stoppingToken 被觸發)
         // 使用 Timeout.Infinite 讓此循環不消耗 CPU 資源地等待
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -61,7 +90,7 @@ public class NotificationWorker : BackgroundService
 
                 // 建立 SQL 指令，監控 Notifications 表中的標題與內容
                 // SqlDependency 要求 SQL 語句必須包含 Schema (如 dbo.) 且欄位需明確
-                using (SqlCommand cmd = new SqlCommand("SELECT Title, Content FROM dbo.Notifications", conn))
+                await using (SqlCommand cmd = new SqlCommand("SELECT Title, Content FROM dbo.Notifications", conn))
                 {
                     SqlDependency dependency = new SqlDependency(cmd);
 
@@ -69,7 +98,7 @@ public class NotificationWorker : BackgroundService
                     dependency.OnChange += async (sender, e) =>
                     {
                         // SqlDependency 是一次性的，一旦觸發後該監聽就會失效
-                        // 移除舊的事件訂閱，防止在重新註冊過程中重複觸發
+                        // 移除舊的事件訂閱，防止重複觸發造成訊息重複
                         SqlDependency dep = (SqlDependency)sender;
                         dep.OnChange -= null;
 
@@ -107,29 +136,4 @@ public class NotificationWorker : BackgroundService
         }
     }
 
-    // 從資料庫取得最新的一筆通知內容
-    private async Task<dynamic?> GetLatestNotificationAsync()
-    {
-        using (SqlConnection conn = new SqlConnection(_connectionString))
-        {
-            await conn.OpenAsync();
-            // 根據 SentAt (發送時間) 降冪排序，取得最新的一筆資料
-            string sql = "SELECT TOP 1 Title, Content FROM dbo.Notifications ORDER BY SentAt DESC";
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                using (var reader = await cmd.ExecuteReaderAsync())
-                {
-                    if (await reader.ReadAsync())
-                    {
-                        return new
-                        {
-                            Title = reader["Title"].ToString(),
-                            Content = reader["Content"].ToString()
-                        };
-                    }
-                }
-            }
-        }
-        return null;
-    }
 }

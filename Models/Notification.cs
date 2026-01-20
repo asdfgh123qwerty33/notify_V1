@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace notify_V1.Models;
+﻿namespace notify_V1.Models;
 
 public partial class Notification
 {
